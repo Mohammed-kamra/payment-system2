@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite Premium | Auto Date & Language</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root { --gold: #d4af37; --bg: #050505; --card-bg: rgba(20, 20, 20, 0.98); }
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); color: white; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; background-image: radial-gradient(circle at top, #222 0%, #000 100%); padding: 15px; box-sizing: border-box; }
+        .container { width: 100%; max-width: 1000px; background: var(--card-bg); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 25px; padding: 25px; box-shadow: 0 30px 100px rgba(0,0,0,1); margin: 10px 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+        .lang-switch { display: flex; gap: 3px; background: #000; padding: 4px; border-radius: 10px; }
+        .lang-btn { background: none; border: none; color: #666; padding: 6px 14px; cursor: pointer; border-radius: 6px; font-weight: bold; }
+        .lang-btn.active { background: var(--gold); color: black; }
+        .btn-nav { background: #111; border: 1px solid #333; color: var(--gold); padding: 8px 18px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        h1 { text-align: center; color: var(--gold); font-size: 24px; margin: 20px 0; text-shadow: 0 0 10px rgba(212, 175, 55, 0.3); }
+
+        /* Public Form */
+        .form-box { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #0a0a0a; padding: 20px; border-radius: 20px; border: 1px solid #222; margin-bottom: 30px; }
+        input, select { width: 100%; padding: 15px; background: #000; border: 1px solid #333; color: white; border-radius: 12px; font-size: 16px; box-sizing: border-box; }
+        .full { grid-column: span 2; }
+        .btn-submit { grid-column: span 2; padding: 18px; background: var(--gold); color: black; border: none; border-radius: 15px; font-weight: 900; font-size: 18px; cursor: pointer; }
+
+        /* Stats Grid - Large Content */
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 40px; }
+        .stat-card { background: #000; border: 1px solid #222; border-radius: 20px; padding: 20px 10px; text-align: center; }
+        .stat-card b { display: block; color: var(--gold); font-size: 30px; margin-bottom: 5px; }
+        .comp-text { font-size: 12px; color: #555; font-weight: bold; }
+        
+        /* THE LARGE INFO AREA */
+        .info-box { margin-top: 15px; border-top: 1px solid #222; padding-top: 15px; }
+        .day-label { color: var(--gold); font-size: 16px; font-weight: bold; margin-bottom: 5px; }
+        .date-label { color: #fff; font-size: 19px; font-weight: 900; display: block; }
+        .time-label { color: var(--gold); font-size: 14px; margin-top: 12px; font-weight: 900; background: rgba(212, 175, 55, 0.15); padding: 8px 4px; border-radius: 8px; display: block; border: 1px solid rgba(212, 175, 55, 0.2); }
+
+        /* Admin & Table */
+        #adminPanel { display: none; border-top: 2px solid var(--gold); padding-top: 30px; margin-top: 20px; }
+        .admin-edit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #111; padding: 20px; border-radius: 20px; border: 1px solid var(--gold); }
+        .table-wrap { overflow-x: auto; margin-top: 25px; }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { padding: 12px; border: 1px solid #222; text-align: center; font-size: 13px; }
+
+        /* Login Modal */
+        #loginModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 2000; justify-content: center; align-items: center; padding: 20px; }
+        .modal-content { background: #111; padding: 35px; border-radius: 25px; border: 1px solid var(--gold); width: 100%; max-width: 350px; text-align: center; }
+
+        @media (max-width: 850px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 500px) { .stats-grid { grid-template-columns: 1fr; } .form-box { grid-template-columns: 1fr; } .admin-edit-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body id="bodyTag">
+
+<div class="container">
+    <div class="header">
+        <div class="lang-switch">
+            <button class="lang-btn active" id="l-ku" onclick="setLang('ku')">کوردی</button>
+            <button class="lang-btn" id="l-ar" onclick="setLang('ar')">العربية</button>
+            <button class="lang-btn" id="l-en" onclick="setLang('en')">EN</button>
+        </div>
+        <div class="nav-btns">
+            <button class="btn-nav" id="loginTrigger" onclick="showLogin()">🔒 Login</button>
+            <button class="btn-nav" id="logoutBtn" style="display:none; background:#c0392b; color:white;" onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <h1 id="m-title">ناونووسین بۆ پارەدان</h1>
+
+    <form id="regForm" class="form-box">
+        <input type="text" id="uName" class="full" required placeholder="ناوی تەواو">
+        <input type="text" id="uComp" placeholder="ناوی کۆمپانیا">
+        <input type="tel" id="uPhone" required placeholder="مۆبایل">
+        <select id="uGroup" class="full">
+            <option value="A">Group A</option><option value="B">Group B</option>
+            <option value="C">Group C</option><option value="D">Group D</option>
+        </select>
+        <button type="submit" class="btn-submit" id="btn-sub">تۆمارکردن</button>
+    </form>
+
+    <div class="stats-grid" id="statsArea">
+        </div>
+
+    <div id="loginModal">
+        <div class="modal-content">
+            <h3 style="color:var(--gold); margin-top:0;">Admin Login</h3>
+            <input type="text" id="admUser" placeholder="Username" style="margin-bottom:10px;">
+            <input type="password" id="admPass" placeholder="Password" style="margin-bottom:15px;">
+            <button class="btn-submit" onclick="attemptLogin()">Login</button>
+            <button onclick="hideLogin()" style="background:none; border:none; color:#666; margin-top:12px; cursor:pointer;">Cancel</button>
+        </div>
+    </div>
+
+    <div id="adminPanel">
+        <div class="admin-edit-grid">
+            <div style="grid-column: 1 / -1; border-bottom: 1px solid #333; padding-bottom: 8px;"><h3 style="color:var(--gold); margin:0;">دەستکاری زانیارییەکان</h3></div>
+            <div><label>گروپ</label><select id="setGroup"><option value="A">Group A</option><option value="B">Group B</option><option value="C">Group C</option><option value="D">Group D</option></select></div>
+            <div><label>هەڵبژاردنی بەروار</label><input type="date" id="setDate"></div>
+            <div><label>مەودای کات</label><input type="text" id="setTime" placeholder="09:00 - 11:00"></div>
+            <div><label>Limit</label><input type="number" id="setLimit" placeholder="40"></div>
+            <button class="btn-nav" style="background:var(--gold); color:black; grid-column: 1 / -1; height:45px; margin-top:10px;" onclick="updateSettings()">Update Now</button>
+        </div>
+        <button style="background:#1d6f42; color:white; border:none; padding:15px; width:100%; border-radius:12px; cursor:pointer; font-weight:bold; margin-top:20px;" onclick="exportExcel()">📥 Excel Report</button>
+        <div class="table-wrap"><table><thead><tr><th>ناو</th><th>G</th><th>بەروار</th><th>کات</th><th>X</th></tr></thead><tbody id="adminTable"></tbody></table></div>
+    </div>
+</div>
+
+<script>
+    const ADMIN_CREDENTIALS = { username: "admin", password: "777" };
+    let db = JSON.parse(localStorage.getItem('v13_elite_db')) || [];
+    let settings = JSON.parse(localStorage.getItem('v13_elite_settings')) || {
+        A: { date: "2025-12-27", time: "09:00 - 11:00", limit: 40 },
+        B: { date: "2025-12-27", time: "11:00 - 01:00", limit: 40 },
+        C: { date: "2025-12-28", time: "09:00 - 11:00", limit: 40 },
+        D: { date: "2025-12-28", time: "11:00 - 01:00", limit: 40 }
+    };
+
+    const daysTranslation = {
+        ku: ["یەکشەممە", "دووشەممە", "سێشەممە", "چوارشەممە", "پێنجشەممە", "هەینی", "شەممە"],
+        ar: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"],
+        en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    };
+
+    const trans = {
+        ku: { title: "ناونووسین بۆ پارەدان", sub: "تۆمارکردن", comp: "کۆمپانیا", dir: "rtl" },
+        ar: { title: "التسجيل للدفع", sub: "تسجيل", comp: "شركة", dir: "rtl" },
+        en: { title: "Registration for Payment", sub: "Register", comp: "Company", dir: "ltr" }
+    };
+
+    let currentLang = 'ku';
+
+    function setLang(l) {
+        currentLang = l;
+        const t = trans[l];
+        document.getElementById('bodyTag').dir = t.dir;
+        document.getElementById('m-title').innerText = t.title;
+        document.getElementById('btn-sub').innerText = t.sub;
+        document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('l-'+l).classList.add('active');
+        refresh();
+    }
+
+    function getDayName(dateString, lang) {
+        const date = new Date(dateString);
+        return daysTranslation[lang][date.getDay()];
+    }
+
+    function formatDate(dateString) {
+        const date = new Date(dateString);
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${d}/${m}/${y}`;
+    }
+
+    function refresh() {
+        const statsArea = document.getElementById('statsArea');
+        statsArea.innerHTML = '';
+        ['A', 'B', 'C', 'D'].forEach(g => {
+            const currentCount = settings[g].limit - db.filter(p => p.Group === g).length;
+            const dayName = getDayName(settings[g].date, currentLang);
+            const dateVal = formatDate(settings[g].date);
+            
+            statsArea.innerHTML += `
+                <div class="stat-card">
+                    <b>${g}</b> <span>${currentCount}</span> <span class="comp-text">${trans[currentLang].comp}</span>
+                    <div class="info-box">
+                        <div class="day-label">${dayName}</div>
+                        <div class="date-label">${dateVal}</div>
+                        <div class="time-label">${settings[g].time}</div>
+                    </div>
+                </div>
+            `;
+        });
+
+        const tbody = document.getElementById('adminTable');
+        tbody.innerHTML = '';
+        db.forEach((p, i) => {
+            tbody.innerHTML += `<tr><td>${p.Name}</td><td>${p.Group}</td><td>${p.DateDisplay}</td><td>${p.Time}</td><td><button style="background:red; color:white; border:none; padding:5px 10px; border-radius:5px;" onclick="del(${i})">X</button></td></tr>`;
+        });
+        localStorage.setItem('v13_elite_db', JSON.stringify(db));
+        localStorage.setItem('v13_elite_settings', JSON.stringify(settings));
+    }
+
+    function showLogin() { document.getElementById('loginModal').style.display = 'flex'; }
+    function hideLogin() { document.getElementById('loginModal').style.display = 'none'; }
+    
+    function attemptLogin() {
+        if(document.getElementById('admUser').value === ADMIN_CREDENTIALS.username && document.getElementById('admPass').value === ADMIN_CREDENTIALS.password) {
+            document.getElementById('adminPanel').style.display = 'block';
+            document.getElementById('logoutBtn').style.display = 'block';
+            document.getElementById('loginTrigger').style.display = 'none';
+            hideLogin();
+        } else { alert("Error!"); }
+    }
+
+    function logout() {
+        document.getElementById('adminPanel').style.display = 'none';
+        document.getElementById('logoutBtn').style.display = 'none';
+        document.getElementById('loginTrigger').style.display = 'block';
+    }
+
+    document.getElementById('regForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const g = document.getElementById('uGroup').value;
+        if(db.filter(p => p.Group === g).length >= settings[g].limit) return alert("Full!");
+        
+        db.push({ 
+            Name: document.getElementById('uName').value, 
+            Comp: document.getElementById('uComp').value, 
+            Group: g, 
+            DateDisplay: getDayName(settings[g].date, 'ku') + " " + formatDate(settings[g].date), 
+            Time: settings[g].time 
+        });
+        this.reset(); refresh(); alert("Success!");
+    });
+
+    function updateSettings() {
+        const g = document.getElementById('setGroup').value;
+        settings[g].date = document.getElementById('setDate').value || settings[g].date;
+        settings[g].time = document.getElementById('setTime').value || settings[g].time;
+        settings[g].limit = parseInt(document.getElementById('setLimit').value) || settings[g].limit;
+        refresh(); alert("Updated!");
+    }
+
+    function del(i) { if(confirm("Sure?")) { db.splice(i, 1); refresh(); } }
+    function exportExcel() { const ws = XLSX.utils.json_to_sheet(db); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Data"); XLSX.writeFile(wb, "Report.xlsx"); }
+    
+    setLang('ku');
+</script>
+</body>
+</html>
